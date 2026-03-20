@@ -1,0 +1,5 @@
+flask
+transformers>=4.40,<5.0
+torch
+nltk
+PyPDF2
