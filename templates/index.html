@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legislative Brief Studio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-body-tertiary">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-4 p-md-5">
+                        <h1 class="h3 mb-2">Legislative Brief Studio</h1>
+                        <p class="text-secondary mb-4">Upload a policy PDF to generate a concise brief, summary points, and key terms.</p>
+
+                        <form id="uploadForm" class="row g-3">
+                            <div class="col-md-9">
+                                <input type="file" class="form-control" id="fileInput" accept=".pdf" required>
+                            </div>
+                            <div class="col-md-3 d-grid">
+                                <button type="submit" class="btn btn-dark" id="analyzeBtn">Generate Brief</button>
+                            </div>
+                        </form>
+
+                        <div id="errorBox" class="alert alert-danger mt-4 d-none" role="alert"></div>
+                    </div>
+                </div>
+
+                <div id="result" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <p class="text-secondary mb-1">Source Tokens</p>
+                                    <h4 id="sourceTokens" class="mb-0">0</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <p class="text-secondary mb-1">Brief Tokens</p>
+                                    <h4 id="briefTokens" class="mb-0">0</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <p class="text-secondary mb-1">Tokens Saved</p>
+                                    <h4 id="tokensSaved" class="mb-0">0</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <p class="text-secondary mb-1">Compression</p>
+                                    <h4 id="compressionPercent" class="mb-2">0%</h4>
+                                    <div class="progress" role="progressbar" aria-label="Compression Progress">
+                                        <div id="compressionBar" class="progress-bar bg-dark" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-body">
+                            <h5 class="mb-2">Headline</h5>
+                            <p id="headline" class="mb-0 fw-semibold"></p>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-body">
+                            <h5 class="mb-2">Policy Brief</h5>
+                            <p id="policyBrief" class="mb-0"></p>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <h5 class="mb-3">Summary Points</h5>
+                                    <ul id="summaryPoints" class="mb-0"></ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <h5 class="mb-3">Key Terms</h5>
+                                    <div id="keyTerms" class="d-flex flex-wrap gap-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mt-3">
+                        <div class="card-body">
+                            <h6 class="mb-2">System Details</h6>
+                            <p class="mb-1"><strong>Summarization Mode:</strong> <span id="mode"></span></p>
+                            <p class="mb-1"><strong>Model:</strong> <span id="model"></span></p>
+                            <p class="mb-0"><strong>Status:</strong> <span id="statusNote"></span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadForm = document.getElementById("uploadForm");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        const resultSection = document.getElementById("result");
+        const errorBox = document.getElementById("errorBox");
+
+        uploadForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const fileInput = document.getElementById("fileInput");
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showError("Please upload a PDF file.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = "Analyzing...";
+            errorBox.classList.add("d-none");
+
+            try {
+                const response = await fetch("/upload_pdf", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || "Analysis failed.");
+                }
+
+                renderResults(data);
+            } catch (error) {
+                showError(error.message || "Something went wrong.");
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = "Generate Brief";
+            }
+        });
+
+        function renderResults(data) {
+            const profile = data.document_profile || {};
+            const insights = data.insights || {};
+            const system = data.system || {};
+            const modeMap = {
+                transformers_pipeline: "AI model pipeline",
+                seq2seq_generate: "AI model generation",
+                extractive_fallback: "Lightweight fallback"
+            };
+
+            document.getElementById("sourceTokens").innerText = profile.source_tokens ?? 0;
+            document.getElementById("briefTokens").innerText = profile.brief_tokens ?? 0;
+            document.getElementById("tokensSaved").innerText = profile.tokens_saved ?? 0;
+
+            const compressionValue = profile.compression_percent ?? 0;
+            document.getElementById("compressionPercent").innerText = compressionValue + "%";
+            document.getElementById("compressionBar").style.width = Math.max(0, Math.min(compressionValue, 100)) + "%";
+
+            document.getElementById("headline").innerText = insights.headline || "No headline available.";
+            document.getElementById("policyBrief").innerText = insights.policy_brief || "No brief generated.";
+
+            const summaryPoints = document.getElementById("summaryPoints");
+            summaryPoints.innerHTML = "";
+            (insights.summary_points || []).forEach(point => {
+                const item = document.createElement("li");
+                item.textContent = point;
+                summaryPoints.appendChild(item);
+            });
+
+            if (!summaryPoints.children.length) {
+                const item = document.createElement("li");
+                item.textContent = "No summary points available.";
+                summaryPoints.appendChild(item);
+            }
+
+            const keyTerms = document.getElementById("keyTerms");
+            keyTerms.innerHTML = "";
+            (insights.key_terms || []).forEach(term => {
+                const badge = document.createElement("span");
+                badge.className = "badge text-bg-secondary";
+                badge.textContent = term;
+                keyTerms.appendChild(badge);
+            });
+
+            if (!keyTerms.children.length) {
+                const badge = document.createElement("span");
+                badge.className = "badge text-bg-light border";
+                badge.textContent = "No key terms";
+                keyTerms.appendChild(badge);
+            }
+
+            document.getElementById("mode").innerText = modeMap[system.summarization_mode] || "unknown";
+            document.getElementById("model").innerText = system.model || "unknown";
+            document.getElementById("statusNote").innerText = system.note || "Ready";
+
+            resultSection.classList.remove("d-none");
+        }
+
+        function showError(message) {
+            errorBox.textContent = message;
+            errorBox.classList.remove("d-none");
+        }
+    </script>
+</body>
+</html>
