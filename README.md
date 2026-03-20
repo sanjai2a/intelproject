@@ -100,3 +100,19 @@ Response from `/upload_pdf` is organized into three groups:
 ## Notes
 - If PyTorch is missing, the app still works using lightweight fallback summary mode.
 - For best summary quality, keep PyTorch installed and allow first-time model download to complete.
+
+## API Endpoint
+### `POST /upload_pdf`
+- Content type: `multipart/form-data`
+- Required field: `file` (PDF)
+
+Example request using curl:
+```bash
+curl -X POST "http://127.0.0.1:5000/upload_pdf" \
+   -F "file=@sample.pdf"
+```
+
+## Troubleshooting
+- If NLTK data is missing on first run, keep internet enabled and restart once.
+- If summary quality is basic, verify `torch` is installed so transformer mode can run.
+- If a PDF returns empty text, try a text-based PDF (not a scanned image-only PDF).
